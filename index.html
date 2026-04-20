@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>이벤트 보상 시뮬레이터 V2</title>
+    <title>이벤트 보상 시뮬레이터 V3 - 컨플루언스 연동</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         :root {
             --primary: #d4ad6a;
@@ -20,10 +21,11 @@
         .toolbar { background: var(--card); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; }
         .file-controls { display: flex; gap: 10px; align-items: center; }
         
-        .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; text-decoration: none; font-size: 13px; }
+        .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; text-decoration: none; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
         .btn-sample { background: #34495e; color: #fff; }
-        .btn-upload { background: var(--primary); color: #000; }
-        .btn-add { background: #2980b9; color: #fff; margin-bottom: 10px; }
+        .btn-upload { background: #2980b9; color: #fff; }
+        .btn-export { background: #27ae60; color: #fff; } /* 엑셀 내보내기 버튼 */
+        .btn-add { background: var(--primary); color: #000; margin-bottom: 10px; }
         .btn-del { background: #c0392b; color: #fff; padding: 4px 8px; font-size: 11px; }
 
         table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; margin-bottom: 30px; border: 1px solid rgba(255,255,255,0.05); }
@@ -46,21 +48,23 @@
 <body>
 
 <div class="container">
-    <h1>🏆 보상 밸런싱 시뮬레이터 (Data Management)</h1>
-    <p style="text-align:center; color:#888; margin-bottom:20px;">2026.06.10 ~ 08.19 (10주간) 보상 가치 산정</p>
+    <h1>🏆 보상 시뮬레이터 V3 (엑셀 익스포트 추가)</h1>
+    <p style="text-align:center; color:#888; margin-bottom:20px;">컨플루언스 기술 문서 작성용 엑셀 내보내기 지원</p>
 
     <div class="toolbar">
         <div class="file-controls">
-            <input type="file" id="csvInput" accept=".csv" style="display:none;" onchange="handleFileUpload(this)">
-            <button class="btn btn-upload" onclick="document.getElementById('csvInput').click()">CSV 데이터 업로드</button>
-            <a href="#" class="btn btn-sample" onclick="downloadSample()">샘플 양식 다운로드</a>
+            <input type="file" id="csvInput" accept=".csv, .xlsx" style="display:none;" onchange="handleFileUpload(this)">
+            <button class="btn btn-upload" onclick="document.getElementById('csvInput').click()">📁 데이터 불러오기</button>
+            <button class="btn btn-export" onclick="exportToExcel()">📊 엑셀 내보내기</button>
         </div>
-        <div style="font-size: 13px; color: var(--primary);">* 총 진행 일수: 70일 기준</div>
+        <div class="file-controls">
+            <a href="#" class="btn btn-sample" onclick="downloadSample()">📥 샘플 양식</a>
+        </div>
     </div>
 
     <div class="section-title">
         <span class="type-label win-label">SUCCESS REWARD (최대 6개)</span>
-        <button class="btn btn-add" onclick="addRow('win')">+ 항목 추가</button>
+        <button class="btn btn-add" onclick="addRow('win')">+ 추가</button>
     </div>
     <table id="win-table">
         <thead>
@@ -73,7 +77,7 @@
 
     <div class="section-title">
         <span class="type-label lose-label">FAIL REWARD (최대 6개)</span>
-        <button class="btn btn-add" onclick="addRow('lose')">+ 항목 추가</button>
+        <button class="btn btn-add" onclick="addRow('lose')">+ 추가</button>
     </div>
     <table id="lose-table">
         <thead>
@@ -98,10 +102,7 @@ const MAX_ITEMS = 6;
 
 function addRow(type, data = {name:'', amt:0, val:0, prob:0}) {
     const tbody = document.getElementById(`${type}-body`);
-    if (tbody.children.length >= MAX_ITEMS) {
-        alert("최대 6개까지만 추가 가능합니다.");
-        return;
-    }
+    if (tbody.children.length >= MAX_ITEMS) return;
 
     const tr = document.createElement('tr');
     tr.className = `${type}-row`;
@@ -120,73 +121,87 @@ function addRow(type, data = {name:'', amt:0, val:0, prob:0}) {
 
 function calculate() {
     let winExp = 0, loseExp = 0, winProb = 0, loseProb = 0;
-
     ['win', 'lose'].forEach(type => {
         document.querySelectorAll(`.${type}-row`).forEach(row => {
             const amt = parseFloat(row.querySelector('.amount').value) || 0;
             const val = parseFloat(row.querySelector('.value').value) || 0;
             const prob = parseFloat(row.querySelector('.prob').value) || 0;
-            
             const unit = amt * val * (prob / 100);
-            row.querySelector('.unit-exp').innerText = unit.toLocaleString(undefined, {maximumFractionDigits:1});
-            row.querySelector('.total-exp').innerText = (unit * TOTAL_DAYS).toLocaleString();
-            
+            row.querySelector('.unit-exp').innerText = Math.floor(unit).toLocaleString();
+            row.querySelector('.total-exp').innerText = Math.floor(unit * TOTAL_DAYS).toLocaleString();
             if(type === 'win') { winExp += unit; winProb += prob; }
             else { loseExp += unit; loseProb += prob; }
         });
     });
-
     document.getElementById('avg-win-val').innerText = Math.floor(winExp).toLocaleString();
     document.getElementById('avg-lose-val').innerText = Math.floor(loseExp).toLocaleString();
     document.getElementById('prob-check').innerText = `승 ${winProb}% / 패 ${loseProb}%`;
+    document.getElementById('total-val').innerText = Math.floor(((winExp + loseExp) / 2) * TOTAL_DAYS).toLocaleString();
+}
+
+// 엑셀 내보내기 (컨플루언스 최적화)
+function exportToExcel() {
+    const wb = XLSX.utils.book_new();
+    const data = [["유형", "보상 명칭", "수량", "개당 가치", "확률(%)", "회당 기댓값", "10주 총 가치"]];
     
-    const totalExp = ((winExp + loseExp) / 2) * TOTAL_DAYS;
-    document.getElementById('total-val').innerText = Math.floor(totalExp).toLocaleString();
+    ['win', 'lose'].forEach(type => {
+        const typeKr = type === 'win' ? "승리" : "패배";
+        document.querySelectorAll(`.${type}-row`).forEach(row => {
+            data.push([
+                typeKr,
+                row.querySelector('.name').value,
+                row.querySelector('.amount').value,
+                row.querySelector('.value').value,
+                row.querySelector('.prob').value + "%",
+                row.querySelector('.unit-exp').innerText,
+                row.querySelector('.total-exp').innerText
+            ]);
+        });
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb, ws, "이벤트_보상_기획안");
+    XLSX.writeFile(wb, `아크라시아컵_보상안_${new Date().toLocaleDateString()}.xlsx`);
 }
 
-// 샘플 CSV 다운로드 기능
-function downloadSample() {
-    const csvContent = "\uFEFF유형,명칭,수량,개당가치,확률\nwin,승리재화A,10,100,50\nwin,승리재화B,1,500,50\nlose,패배재화A,5,100,100";
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.setAttribute("download", "reward_sample.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-}
-
-// CSV 파일 업로드 및 데이터 파싱
 function handleFileUpload(input) {
     const file = input.files[0];
     const reader = new FileReader();
     reader.onload = function(e) {
-        const text = e.target.result;
-        const rows = text.split('\n').slice(1); // 헤더 제외
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, {type: 'array'});
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet);
         
         document.getElementById('win-body').innerHTML = '';
         document.getElementById('lose-body').innerHTML = '';
 
-        rows.forEach(row => {
-            const cols = row.split(',');
-            if(cols.length >= 5) {
-                addRow(cols[0].trim(), {
-                    name: cols[1].trim(),
-                    amt: cols[2].trim(),
-                    val: cols[3].trim(),
-                    prob: cols[4].trim()
-                });
-            }
+        json.forEach(row => {
+            const type = (row['유형'] === '승리' || row['유형'] === 'win') ? 'win' : 'lose';
+            addRow(type, {
+                name: row['보상 명칭'] || row['명칭'] || '',
+                amt: row['수량'] || 0,
+                val: row['개당 가치'] || row['개당가치'] || 0,
+                prob: parseFloat(row['확률(%)'] || row['확률'] || 0)
+            });
         });
     };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
 }
 
-// 초기 행 세팅
-window.onload = () => {
-    addRow('win'); addRow('lose');
-};
-</script>
+function downloadSample() {
+    const wb = XLSX.utils.book_new();
+    const wsData = [
+        ["유형", "보상 명칭", "수량", "개당 가치", "확률(%)"],
+        ["win", "전설 카드 팩", 1, 10000, 10],
+        ["lose", "부활의 깃털", 5, 100, 100]
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, "샘플");
+    XLSX.writeFile(wb, "reward_sample.xlsx");
+}
 
+window.onload = () => { addRow('win'); addRow('lose'); };
+</script>
 </body>
 </html>
