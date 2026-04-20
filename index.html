@@ -2,181 +2,190 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>이벤트 보상 가치 계산기 (10주간)</title>
+    <title>이벤트 보상 시뮬레이터 V2</title>
     <style>
         :root {
             --primary: #d4ad6a;
-            --bg: #0f141e;
+            --bg: #05070a;
             --card: #1a1f26;
             --text: #e8eaf0;
             --border: rgba(212, 173, 106, 0.3);
+            --win: #2ecc71;
+            --lose: #ff4d4d;
         }
-        body { background: var(--bg); color: var(--text); font-family: 'Malgun Gothic', sans-serif; padding: 20px; }
-        .container { max-width: 1100px; margin: 0 auto; }
-        h1 { color: var(--primary); text-align: center; margin-bottom: 30px; }
+        body { background: var(--bg); color: var(--text); font-family: 'Malgun Gothic', sans-serif; padding: 20px; line-height: 1.6; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { color: var(--primary); text-align: center; margin-bottom: 10px; }
         
-        .info-panel { background: var(--card); padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--border); display: flex; gap: 40px; justify-content: center; }
-        .info-item b { color: var(--primary); font-size: 1.1em; }
+        .toolbar { background: var(--card); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; }
+        .file-controls { display: flex; gap: 10px; align-items: center; }
+        
+        .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; text-decoration: none; font-size: 13px; }
+        .btn-sample { background: #34495e; color: #fff; }
+        .btn-upload { background: var(--primary); color: #000; }
+        .btn-add { background: #2980b9; color: #fff; margin-bottom: 10px; }
+        .btn-del { background: #c0392b; color: #fff; padding: 4px 8px; font-size: 11px; }
 
-        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; margin-bottom: 30px; }
-        th { background: rgba(212, 173, 106, 0.2); color: var(--primary); padding: 15px; text-align: center; font-size: 0.9em; }
-        td { border-bottom: 1px solid rgba(255,255,255,0.05); padding: 12px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; margin-bottom: 30px; border: 1px solid rgba(255,255,255,0.05); }
+        th { background: rgba(212, 173, 106, 0.15); color: var(--primary); padding: 12px; font-size: 0.85em; }
+        td { border-bottom: 1px solid rgba(255,255,255,0.05); padding: 10px; text-align: center; }
         
-        input { background: #05070a; border: 1px solid #333; color: #fff; padding: 8px; border-radius: 4px; width: 90%; text-align: center; }
+        input { background: #000; border: 1px solid #333; color: #fff; padding: 6px; border-radius: 4px; width: 85%; text-align: center; }
         input:focus { border-color: var(--primary); outline: none; }
         
-        .summary-card { background: linear-gradient(135deg, var(--card), #252a35); padding: 25px; border-radius: 12px; border: 2px solid var(--primary); }
-        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 20px; }
-        .stat-box { text-align: center; }
-        .stat-box div { font-size: 0.85em; color: #9ca3af; margin-bottom: 5px; }
-        .stat-box span { font-size: 1.5em; font-weight: bold; color: var(--primary); }
-        
-        .badge-win { color: #2ecc71; font-weight: bold; }
-        .badge-lose { color: #ff4d4d; font-weight: bold; }
-        .total-row { background: rgba(0,0,0,0.2); font-weight: bold; }
+        .summary-card { background: linear-gradient(135deg, #1a1f26, #2c3e50); padding: 25px; border-radius: 12px; border: 1px solid var(--primary); display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .stat-box div { font-size: 12px; color: #9ca3af; margin-bottom: 5px; }
+        .stat-box span { font-size: 1.4em; font-weight: bold; color: var(--primary); }
+
+        .section-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .type-label { font-weight: bold; padding: 4px 12px; border-radius: 20px; font-size: 12px; }
+        .win-label { background: rgba(46, 204, 113, 0.2); color: var(--win); }
+        .lose-label { background: rgba(231, 76, 60, 0.2); color: var(--lose); }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>🏆 아크라시아 컵 보상 가치 시뮬레이터</h1>
+    <h1>🏆 보상 밸런싱 시뮬레이터 (Data Management)</h1>
+    <p style="text-align:center; color:#888; margin-bottom:20px;">2026.06.10 ~ 08.19 (10주간) 보상 가치 산정</p>
 
-    <div class="info-panel">
-        <div class="info-item">이벤트 기간: <b>2026.06.10 ~ 08.19 (10주)</b></div>
-        <div class="info-item">총 진행 일수: <b>70일</b></div>
-        <div class="info-item">일일 권장 참여: <b>1회</b></div>
+    <div class="toolbar">
+        <div class="file-controls">
+            <input type="file" id="csvInput" accept=".csv" style="display:none;" onchange="handleFileUpload(this)">
+            <button class="btn btn-upload" onclick="document.getElementById('csvInput').click()">CSV 데이터 업로드</button>
+            <a href="#" class="btn btn-sample" onclick="downloadSample()">샘플 양식 다운로드</a>
+        </div>
+        <div style="font-size: 13px; color: var(--primary);">* 총 진행 일수: 70일 기준</div>
     </div>
 
-    <table>
+    <div class="section-title">
+        <span class="type-label win-label">SUCCESS REWARD (최대 6개)</span>
+        <button class="btn btn-add" onclick="addRow('win')">+ 항목 추가</button>
+    </div>
+    <table id="win-table">
         <thead>
             <tr>
-                <th colspan="6" class="badge-win">S U C C E S S : 승리 시 보상 풀 (최대 5개)</th>
-            </tr>
-            <tr>
-                <th width="20%">보상 명칭</th>
-                <th width="15%">수량 (개)</th>
-                <th width="15%">개당 가치(골드/원)</th>
-                <th width="15%">확률 (%)</th>
-                <th width="15%">기댓값 (1회당)</th>
-                <th width="20%">10주 총 가치</th>
+                <th>명칭</th><th>수량</th><th>개당 가치</th><th>확률(%)</th><th>기댓값(1회)</th><th>10주 총 가치</th><th>관리</th>
             </tr>
         </thead>
-        <tbody id="win-body">
-            </tbody>
+        <tbody id="win-body"></tbody>
     </table>
 
-    <table>
+    <div class="section-title">
+        <span class="type-label lose-label">FAIL REWARD (최대 6개)</span>
+        <button class="btn btn-add" onclick="addRow('lose')">+ 항목 추가</button>
+    </div>
+    <table id="lose-table">
         <thead>
             <tr>
-                <th colspan="6" class="badge-lose">F A I L : 패배 시 보상 풀 (최대 5개)</th>
-            </tr>
-            <tr>
-                <th width="20%">보상 명칭</th>
-                <th width="15%">수량 (개)</th>
-                <th width="15%">개당 가치(골드/원)</th>
-                <th width="15%">확률 (%)</th>
-                <th width="15%">기댓값 (1회당)</th>
-                <th width="20%">10주 총 가치</th>
+                <th>명칭</th><th>수량</th><th>개당 가치</th><th>확률(%)</th><th>기댓값(1회)</th><th>10주 총 가치</th><th>관리</th>
             </tr>
         </thead>
-        <tbody id="lose-body">
-            </tbody>
+        <tbody id="lose-body"></tbody>
     </table>
 
     <div class="summary-card">
-        <h3 style="margin:0;">📊 10주간 기대 효과 요약 (유저 1인 기준)</h3>
-        <div class="summary-grid">
-            <div class="stat-box">
-                <div>승리 시 평균 가치</div>
-                <span id="avg-win-val">0</span>
-            </div>
-            <div class="stat-box">
-                <div>패배 시 평균 가치</div>
-                <span id="avg-lose-val">0</span>
-            </div>
-            <div class="stat-box">
-                <div>전체 확률 합계</div>
-                <span id="total-prob">0%</span>
-            </div>
-            <div class="stat-box">
-                <div>총 소모 예상 가치 (70일)</div>
-                <span id="total-expected-val">0</span>
-            </div>
-        </div>
+        <div class="stat-box"><div>승리 시 평균 가치</div><span id="avg-win-val">0</span></div>
+        <div class="stat-box"><div>패배 시 평균 가치</div><span id="avg-lose-val">0</span></div>
+        <div class="stat-box"><div>전체 확률 검증</div><span id="prob-check">0%</span></div>
+        <div class="stat-box"><div>총 소모 예상 가치 (70일)</div><span id="total-val">0</span></div>
     </div>
 </div>
 
 <script>
-const TOTAL_DAYS = 70; // 10주
+const TOTAL_DAYS = 70;
+const MAX_ITEMS = 6;
 
-function createRows(type) {
+function addRow(type, data = {name:'', amt:0, val:0, prob:0}) {
     const tbody = document.getElementById(`${type}-body`);
-    let html = '';
-    for(let i=1; i<=5; i++) {
-        html += `
-            <tr class="${type}-row">
-                <td><input type="text" placeholder="아이템 ${i}" class="name"></td>
-                <td><input type="number" value="0" class="amount" oninput="calc()"></td>
-                <td><input type="number" value="0" class="value" oninput="calc()"></td>
-                <td><input type="number" value="20" class="prob" oninput="calc()"></td>
-                <td class="expect-unit">0</td>
-                <td class="expect-total">0</td>
-            </tr>
-        `;
+    if (tbody.children.length >= MAX_ITEMS) {
+        alert("최대 6개까지만 추가 가능합니다.");
+        return;
     }
-    tbody.innerHTML = html;
+
+    const tr = document.createElement('tr');
+    tr.className = `${type}-row`;
+    tr.innerHTML = `
+        <td><input type="text" class="name" value="${data.name}"></td>
+        <td><input type="number" class="amount" value="${data.amt}" oninput="calculate()"></td>
+        <td><input type="number" class="value" value="${data.val}" oninput="calculate()"></td>
+        <td><input type="number" class="prob" value="${data.prob}" oninput="calculate()"></td>
+        <td class="unit-exp">0</td>
+        <td class="total-exp">0</td>
+        <td><button class="btn btn-del" onclick="this.parentElement.parentElement.remove(); calculate();">삭제</button></td>
+    `;
+    tbody.appendChild(tr);
+    calculate();
 }
 
-function calc() {
-    let totalProb = 0;
-    let winExp = 0;
-    let loseExp = 0;
+function calculate() {
+    let winExp = 0, loseExp = 0, winProb = 0, loseProb = 0;
 
-    // 승리 계산
-    document.querySelectorAll('.win-row').forEach(row => {
-        const amt = parseFloat(row.querySelector('.amount').value) || 0;
-        const val = parseFloat(row.querySelector('.value').value) || 0;
-        const prob = parseFloat(row.querySelector('.prob').value) || 0;
-        
-        const unitExp = (amt * val * (prob / 100));
-        const totalExp = unitExp * TOTAL_DAYS;
-        
-        row.querySelector('.expect-unit').innerText = unitExp.toLocaleString(undefined, {maximumFractionDigits: 1});
-        row.querySelector('.expect-total').innerText = totalExp.toLocaleString();
-        
-        winExp += unitExp;
-        totalProb += prob;
+    ['win', 'lose'].forEach(type => {
+        document.querySelectorAll(`.${type}-row`).forEach(row => {
+            const amt = parseFloat(row.querySelector('.amount').value) || 0;
+            const val = parseFloat(row.querySelector('.value').value) || 0;
+            const prob = parseFloat(row.querySelector('.prob').value) || 0;
+            
+            const unit = amt * val * (prob / 100);
+            row.querySelector('.unit-exp').innerText = unit.toLocaleString(undefined, {maximumFractionDigits:1});
+            row.querySelector('.total-exp').innerText = (unit * TOTAL_DAYS).toLocaleString();
+            
+            if(type === 'win') { winExp += unit; winProb += prob; }
+            else { loseExp += unit; loseProb += prob; }
+        });
     });
 
-    // 패배 계산
-    document.querySelectorAll('.lose-row').forEach(row => {
-        const amt = parseFloat(row.querySelector('.amount').value) || 0;
-        const val = parseFloat(row.querySelector('.value').value) || 0;
-        const prob = parseFloat(row.querySelector('.prob').value) || 0;
-        
-        const unitExp = (amt * val * (prob / 100));
-        const totalExp = unitExp * TOTAL_DAYS;
-        
-        row.querySelector('.expect-unit').innerText = unitExp.toLocaleString(undefined, {maximumFractionDigits: 1});
-        row.querySelector('.expect-total').innerText = totalExp.toLocaleString();
-        
-        loseExp += unitExp;
-    });
-
-    // 요약 업데이트
-    document.getElementById('avg-win-val').innerText = winExp.toLocaleString();
-    document.getElementById('avg-lose-val').innerText = loseExp.toLocaleString();
-    document.getElementById('total-prob').innerText = (totalProb/2) + "%"; // 승리/패배 풀 각각 100% 기준
+    document.getElementById('avg-win-val').innerText = Math.floor(winExp).toLocaleString();
+    document.getElementById('avg-lose-val').innerText = Math.floor(loseExp).toLocaleString();
+    document.getElementById('prob-check').innerText = `승 ${winProb}% / 패 ${loseProb}%`;
     
-    // 평균 승률 50% 가정 시 총 기댓값
-    const totalExpected = ((winExp + loseExp) / 2) * TOTAL_DAYS;
-    document.getElementById('total-expected-val').innerText = Math.floor(totalExpected).toLocaleString();
+    const totalExp = ((winExp + loseExp) / 2) * TOTAL_DAYS;
+    document.getElementById('total-val').innerText = Math.floor(totalExp).toLocaleString();
 }
 
-// 초기화
-createRows('win');
-createRows('lose');
-calc();
+// 샘플 CSV 다운로드 기능
+function downloadSample() {
+    const csvContent = "\uFEFF유형,명칭,수량,개당가치,확률\nwin,승리재화A,10,100,50\nwin,승리재화B,1,500,50\nlose,패배재화A,5,100,100";
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "reward_sample.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// CSV 파일 업로드 및 데이터 파싱
+function handleFileUpload(input) {
+    const file = input.files[0];
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const text = e.target.result;
+        const rows = text.split('\n').slice(1); // 헤더 제외
+        
+        document.getElementById('win-body').innerHTML = '';
+        document.getElementById('lose-body').innerHTML = '';
+
+        rows.forEach(row => {
+            const cols = row.split(',');
+            if(cols.length >= 5) {
+                addRow(cols[0].trim(), {
+                    name: cols[1].trim(),
+                    amt: cols[2].trim(),
+                    val: cols[3].trim(),
+                    prob: cols[4].trim()
+                });
+            }
+        });
+    };
+    reader.readAsText(file);
+}
+
+// 초기 행 세팅
+window.onload = () => {
+    addRow('win'); addRow('lose');
+};
 </script>
 
 </body>
