@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>이벤트 보상 가치 계산기 (10주간)</title>
+    <style>
+        :root {
+            --primary: #d4ad6a;
+            --bg: #0f141e;
+            --card: #1a1f26;
+            --text: #e8eaf0;
+            --border: rgba(212, 173, 106, 0.3);
+        }
+        body { background: var(--bg); color: var(--text); font-family: 'Malgun Gothic', sans-serif; padding: 20px; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        h1 { color: var(--primary); text-align: center; margin-bottom: 30px; }
+        
+        .info-panel { background: var(--card); padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--border); display: flex; gap: 40px; justify-content: center; }
+        .info-item b { color: var(--primary); font-size: 1.1em; }
+
+        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; margin-bottom: 30px; }
+        th { background: rgba(212, 173, 106, 0.2); color: var(--primary); padding: 15px; text-align: center; font-size: 0.9em; }
+        td { border-bottom: 1px solid rgba(255,255,255,0.05); padding: 12px; text-align: center; }
+        
+        input { background: #05070a; border: 1px solid #333; color: #fff; padding: 8px; border-radius: 4px; width: 90%; text-align: center; }
+        input:focus { border-color: var(--primary); outline: none; }
+        
+        .summary-card { background: linear-gradient(135deg, var(--card), #252a35); padding: 25px; border-radius: 12px; border: 2px solid var(--primary); }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 20px; }
+        .stat-box { text-align: center; }
+        .stat-box div { font-size: 0.85em; color: #9ca3af; margin-bottom: 5px; }
+        .stat-box span { font-size: 1.5em; font-weight: bold; color: var(--primary); }
+        
+        .badge-win { color: #2ecc71; font-weight: bold; }
+        .badge-lose { color: #ff4d4d; font-weight: bold; }
+        .total-row { background: rgba(0,0,0,0.2); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏆 아크라시아 컵 보상 가치 시뮬레이터</h1>
+
+    <div class="info-panel">
+        <div class="info-item">이벤트 기간: <b>2026.06.10 ~ 08.19 (10주)</b></div>
+        <div class="info-item">총 진행 일수: <b>70일</b></div>
+        <div class="info-item">일일 권장 참여: <b>1회</b></div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th colspan="6" class="badge-win">S U C C E S S : 승리 시 보상 풀 (최대 5개)</th>
+            </tr>
+            <tr>
+                <th width="20%">보상 명칭</th>
+                <th width="15%">수량 (개)</th>
+                <th width="15%">개당 가치(골드/원)</th>
+                <th width="15%">확률 (%)</th>
+                <th width="15%">기댓값 (1회당)</th>
+                <th width="20%">10주 총 가치</th>
+            </tr>
+        </thead>
+        <tbody id="win-body">
+            </tbody>
+    </table>
+
+    <table>
+        <thead>
+            <tr>
+                <th colspan="6" class="badge-lose">F A I L : 패배 시 보상 풀 (최대 5개)</th>
+            </tr>
+            <tr>
+                <th width="20%">보상 명칭</th>
+                <th width="15%">수량 (개)</th>
+                <th width="15%">개당 가치(골드/원)</th>
+                <th width="15%">확률 (%)</th>
+                <th width="15%">기댓값 (1회당)</th>
+                <th width="20%">10주 총 가치</th>
+            </tr>
+        </thead>
+        <tbody id="lose-body">
+            </tbody>
+    </table>
+
+    <div class="summary-card">
+        <h3 style="margin:0;">📊 10주간 기대 효과 요약 (유저 1인 기준)</h3>
+        <div class="summary-grid">
+            <div class="stat-box">
+                <div>승리 시 평균 가치</div>
+                <span id="avg-win-val">0</span>
+            </div>
+            <div class="stat-box">
+                <div>패배 시 평균 가치</div>
+                <span id="avg-lose-val">0</span>
+            </div>
+            <div class="stat-box">
+                <div>전체 확률 합계</div>
+                <span id="total-prob">0%</span>
+            </div>
+            <div class="stat-box">
+                <div>총 소모 예상 가치 (70일)</div>
+                <span id="total-expected-val">0</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const TOTAL_DAYS = 70; // 10주
+
+function createRows(type) {
+    const tbody = document.getElementById(`${type}-body`);
+    let html = '';
+    for(let i=1; i<=5; i++) {
+        html += `
+            <tr class="${type}-row">
+                <td><input type="text" placeholder="아이템 ${i}" class="name"></td>
+                <td><input type="number" value="0" class="amount" oninput="calc()"></td>
+                <td><input type="number" value="0" class="value" oninput="calc()"></td>
+                <td><input type="number" value="20" class="prob" oninput="calc()"></td>
+                <td class="expect-unit">0</td>
+                <td class="expect-total">0</td>
+            </tr>
+        `;
+    }
+    tbody.innerHTML = html;
+}
+
+function calc() {
+    let totalProb = 0;
+    let winExp = 0;
+    let loseExp = 0;
+
+    // 승리 계산
+    document.querySelectorAll('.win-row').forEach(row => {
+        const amt = parseFloat(row.querySelector('.amount').value) || 0;
+        const val = parseFloat(row.querySelector('.value').value) || 0;
+        const prob = parseFloat(row.querySelector('.prob').value) || 0;
+        
+        const unitExp = (amt * val * (prob / 100));
+        const totalExp = unitExp * TOTAL_DAYS;
+        
+        row.querySelector('.expect-unit').innerText = unitExp.toLocaleString(undefined, {maximumFractionDigits: 1});
+        row.querySelector('.expect-total').innerText = totalExp.toLocaleString();
+        
+        winExp += unitExp;
+        totalProb += prob;
+    });
+
+    // 패배 계산
+    document.querySelectorAll('.lose-row').forEach(row => {
+        const amt = parseFloat(row.querySelector('.amount').value) || 0;
+        const val = parseFloat(row.querySelector('.value').value) || 0;
+        const prob = parseFloat(row.querySelector('.prob').value) || 0;
+        
+        const unitExp = (amt * val * (prob / 100));
+        const totalExp = unitExp * TOTAL_DAYS;
+        
+        row.querySelector('.expect-unit').innerText = unitExp.toLocaleString(undefined, {maximumFractionDigits: 1});
+        row.querySelector('.expect-total').innerText = totalExp.toLocaleString();
+        
+        loseExp += unitExp;
+    });
+
+    // 요약 업데이트
+    document.getElementById('avg-win-val').innerText = winExp.toLocaleString();
+    document.getElementById('avg-lose-val').innerText = loseExp.toLocaleString();
+    document.getElementById('total-prob').innerText = (totalProb/2) + "%"; // 승리/패배 풀 각각 100% 기준
+    
+    // 평균 승률 50% 가정 시 총 기댓값
+    const totalExpected = ((winExp + loseExp) / 2) * TOTAL_DAYS;
+    document.getElementById('total-expected-val').innerText = Math.floor(totalExpected).toLocaleString();
+}
+
+// 초기화
+createRows('win');
+createRows('lose');
+calc();
+</script>
+
+</body>
+</html>
